@@ -1,6 +1,7 @@
 # JUCE Linux build outputs
 Builds/LinuxMakefile/build/
 Builds/LinuxMakefile/pre_build/
+dist/
 
 # Other platform build artifacts
 Builds/*/build/
