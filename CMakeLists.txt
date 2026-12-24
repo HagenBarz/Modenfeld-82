@@ -10,7 +10,7 @@ if(APPLE)
     endif()
 endif()
 
-project(Modenfeld82 VERSION 1.0.0 LANGUAGES C CXX)
+project(Modenfeld82 VERSION 1.0.1 LANGUAGES C CXX)
 
 if(UNIX AND CMAKE_BINARY_DIR MATCHES "'")
     message(FATAL_ERROR
