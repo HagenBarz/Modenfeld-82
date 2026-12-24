@@ -68,7 +68,7 @@ Requires **CMake ≥ 3.22** and a **C++17** compiler. JUCE `9.0.7` is fetched au
 | **macOS** (`Universal arm64 + x86_64`) | `VST3`, `AU`, `Standalone` |
 
 ### Linux
-Install system headers (`pkg-config`, `alsa`, `freetype2`, `fontconfig`, `libx11`, `libxrandr`, `libxinerama`, `libxcursor`, `libgl`), then:
+Install system headers (`pkg-config`, `libasound2-dev`, `libjack-jackd2-dev`, `libfreetype-dev`, `libfontconfig1-dev`, `libx11-dev`, `libxcomposite-dev`, `libxcursor-dev`, `libxext-dev`, `libxinerama-dev`, `libxrandr-dev`, `libxrender-dev`, `libxi-dev`, `libgl1-mesa-dev`), then:
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

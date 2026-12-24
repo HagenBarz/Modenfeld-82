@@ -141,7 +141,8 @@ target_compile_definitions(Modenfeld82
 
 target_compile_options(Modenfeld82
     PRIVATE
-        $<$<CXX_COMPILER_ID:MSVC>:/utf-8 /MP>
+        $<$<CXX_COMPILER_ID:MSVC>:/utf-8>
+        $<$<CXX_COMPILER_ID:MSVC>:/MP>
 )
 
 target_link_libraries(Modenfeld82
