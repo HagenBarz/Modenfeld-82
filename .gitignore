@@ -1,4 +1,6 @@
-# JUCE Linux build outputs
+# CMake & JUCE build outputs
+build/
+cmake-build-*/
 Builds/LinuxMakefile/build/
 Builds/LinuxMakefile/pre_build/
 dist/

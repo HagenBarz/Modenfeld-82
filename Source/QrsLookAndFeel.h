@@ -515,14 +515,14 @@ private:
 class RackPushButton : public juce::Button
 {
 public:
-    RackPushButton (juce::String text,
+    RackPushButton (juce::String buttonText,
                     juce::Colour onLedColour,
                     juce::Colour onGlowColour,
                     juce::Colour offLedColour = Palette::ledRedUnlit,
                     juce::String offSubText = {},
                     juce::String onSubText = {})
-        : juce::Button (text),
-          mainText (std::move (text)),
+        : juce::Button (buttonText),
+          mainText (std::move (buttonText)),
           subOff (std::move (offSubText)),
           subOn (std::move (onSubText)),
           ledOn (onLedColour),
@@ -950,8 +950,8 @@ public:
 class RackActionButton : public juce::Button
 {
 public:
-    explicit RackActionButton (juce::String text)
-        : juce::Button (text), label (std::move (text))
+    explicit RackActionButton (juce::String buttonText)
+        : juce::Button (buttonText), label (std::move (buttonText))
     {
     }
 
@@ -983,7 +983,7 @@ class DepthBusLeds : public juce::Component,
 public:
     DepthBusLeds()
     {
-        setTooltip ("Stage Depth Inputs: 1/2 Front · 3/4 Mid-1 · 5/6 Mid-2 · 7/8 Far");
+        setTooltip (juce::String::fromUTF8 ("Stage Depth Inputs: 1/2 Front \xc2\xb7 3/4 Mid-1 \xc2\xb7 5/6 Mid-2 \xc2\xb7 7/8 Far"));
     }
 
     void pushPlanePeaks (float p0, float p1, float p2, float p3, float dtSeconds)
@@ -1070,8 +1070,8 @@ private:
 class RackMiniToggleButton : public juce::Button
 {
 public:
-    RackMiniToggleButton (juce::String text, juce::Colour accentColour = Palette::ledAmberLit)
-        : juce::Button (text), label (std::move (text)), accent (accentColour)
+    RackMiniToggleButton (juce::String buttonText, juce::Colour accentColour = Palette::ledAmberLit)
+        : juce::Button (buttonText), label (std::move (buttonText)), accent (accentColour)
     {
         setClickingTogglesState (true);
     }

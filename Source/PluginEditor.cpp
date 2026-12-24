@@ -59,7 +59,8 @@ Modenfeld82AudioProcessorEditor::Modenfeld82AudioProcessorEditor (Modenfeld82Aud
     // External XML Preset Bar (< [Preset Selector] > [SAVE])
     prevPresetBtn.setTooltip ("Previous preset");
     nextPresetBtn.setTooltip ("Next preset");
-    presetNameBtn.setTooltip ("Browse XML presets (~/.config/Haba the Jut/Modenfeld '82/Presets)");
+    presetNameBtn.setTooltip ("Browse XML presets ("
+        + QrsParams::PresetManager::getPresetsRootDirectory().getFullPathName() + ")");
     savePresetBtn.setTooltip ("Save current settings as XML preset");
 
     prevPresetBtn.onClick = [this] { stepPreset (-1); };
@@ -123,8 +124,8 @@ Modenfeld82AudioProcessorEditor::Modenfeld82AudioProcessorEditor (Modenfeld82Aud
 
     // Proportional vector resizing locked to 2U rack aspect ratio (80% .. 180%)
     setResizable (true, true);
-    if (auto* constrainer = getConstrainer())
-        constrainer->setFixedAspectRatio (static_cast<double> (kBaseWidth) / static_cast<double> (kBaseHeight));
+    if (auto* boundsConstrainer = getConstrainer())
+        boundsConstrainer->setFixedAspectRatio (static_cast<double> (kBaseWidth) / static_cast<double> (kBaseHeight));
     setResizeLimits (784, 349, 1764, 785);
     setSize (kBaseWidth, kBaseHeight);
 
@@ -230,12 +231,12 @@ void Modenfeld82AudioProcessorEditor::showSavePresetDialog()
         suggestedFile,
         "*.xml");
 
-    constexpr int flags = juce::FileBrowserComponent::saveMode
-                        | juce::FileBrowserComponent::canSelectFiles
-                        | juce::FileBrowserComponent::warnAboutOverwriting;
+    constexpr int chooserFlags = juce::FileBrowserComponent::saveMode
+                               | juce::FileBrowserComponent::canSelectFiles
+                               | juce::FileBrowserComponent::warnAboutOverwriting;
 
     juce::Component::SafePointer<Modenfeld82AudioProcessorEditor> safeThis (this);
-    fileChooser->launchAsync (flags, [safeThis] (const juce::FileChooser& fc)
+    fileChooser->launchAsync (chooserFlags, [safeThis] (const juce::FileChooser& fc)
     {
         if (safeThis == nullptr)
             return;

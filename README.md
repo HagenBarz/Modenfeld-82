@@ -1,7 +1,7 @@
 # Modenfeld '82
 
 **Quantec Room Simulator (1982) inspired audio reverb plugin**  
-Formats: **VST3 · LV2 · Standalone** (JUCE / C++17)
+Formats: **Linux** (`VST3 · LV2 · Standalone`) · **Windows** (`VST3 · Standalone`) · **macOS** (`VST3 · AU · Standalone`) — JUCE / C++17 / CMake
 
 ![Modenfeld '82 UI](docs/screenshot.png)
 
@@ -57,15 +57,39 @@ Route up to four stereo depth planes into **one shared room**, controlled contin
 
 ---
 
-## Building on Linux
+## Building with CMake (Linux, Windows, macOS)
 
-Requires a C++17 compiler, `pkg-config`, ALSA, FreeType2, Fontconfig, libcurl, GTK3/WebKit2GTK development headers, and JUCE modules configured in `Modenfeld '82.jucer`.
+Requires **CMake ≥ 3.22** and a **C++17** compiler. JUCE `9.0.7` is fetched automatically via `FetchContent` if no local checkout is passed via `-DJUCE_DIR=/path/to/JUCE`.
+
+| Platform | Built Formats |
+| :--- | :--- |
+| **Linux** (`x86_64`) | `VST3`, `LV2`, `Standalone` |
+| **Windows** (`x86_64`) | `VST3`, `Standalone` |
+| **macOS** (`Universal arm64 + x86_64`) | `VST3`, `AU`, `Standalone` |
+
+### Linux
+Install system headers (`pkg-config`, `alsa`, `freetype2`, `fontconfig`, `libx11`, `libxrandr`, `libxinerama`, `libxcursor`, `libgl`), then:
 
 ```bash
-make -C Builds/LinuxMakefile CONFIG=Release -j$(nproc)
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
 ```
 
-Built artifacts are placed in `Builds/LinuxMakefile/build/` (`Modenfeld 82`, `Modenfeld 82.vst3`, `Modenfeld 82.lv2`).
+### Windows (Visual Studio 2022)
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release --parallel
+```
+
+### macOS (Universal Binary, Xcode)
+```bash
+cmake -S . -B build -G Xcode
+cmake --build build --config Release --parallel
+```
+
+Built plugins are placed in `build/Modenfeld82_artefacts/Release/`. Pass `-DMODENFELD_COPY_PLUGIN_AFTER_BUILD=ON` to install them directly to your user plugin directories after building.
+
+*(Note for Unix shells: avoid single quotes `'` in the build directory path, as JUCE's `vst3_helper` post-build shell redirection does not escape them.)*
 
 ---
 

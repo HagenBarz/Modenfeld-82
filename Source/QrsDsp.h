@@ -324,7 +324,7 @@ public:
         const float vintageRate = 32768.0f;
         phaseInc = std::min (1.0f, vintageRate / fs);
 
-        for (int ch = 0; ch < 2; ++ch)
+        for (size_t ch = 0; ch < 2; ++ch)
         {
             preAdcLpf[ch].prepare (11800.0f, fs);
             postDacLpf[ch].prepare (12400.0f, fs);
@@ -337,7 +337,7 @@ public:
 
     void reset()
     {
-        for (int ch = 0; ch < 2; ++ch)
+        for (size_t ch = 0; ch < 2; ++ch)
         {
             preAdcLpf[ch].reset();
             postDacLpf[ch].reset();
@@ -369,7 +369,7 @@ public:
         if (sampleTick)
             phase -= 1.0f;
 
-        for (int ch = 0; ch < 2; ++ch)
+        for (size_t ch = 0; ch < 2; ++ch)
         {
             // Analog saturation + anti-aliasing LPF
             float v = preAdcLpf[ch].process (analogSoftClip (in[ch]));
