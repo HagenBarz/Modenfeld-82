@@ -255,11 +255,11 @@ void Modenfeld82AudioProcessorEditor::openPresetMenu()
     auto& pm = audioProcessor.getPresetManager();
     pm.rescan();
 
-    constexpr int kActionSaveAs         = 1;
-    constexpr int kActionOpenFolder     = 2;
-    constexpr int kActionRescan         = 3;
-    constexpr int kActionRestoreFactory = 4;
-    constexpr int kPresetIdBase         = 100;
+    static constexpr int kActionSaveAs         = 1;
+    static constexpr int kActionOpenFolder     = 2;
+    static constexpr int kActionRescan         = 3;
+    static constexpr int kActionRestoreFactory = 4;
+    static constexpr int kPresetIdBase         = 100;
 
     juce::PopupMenu menu;
     pm.populatePopupMenu (menu, kPresetIdBase);
