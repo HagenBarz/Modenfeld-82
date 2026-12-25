@@ -7,6 +7,12 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release-Version (z.B. v1.2.3). Leer lassen für automatische -dev-Version'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -42,7 +48,12 @@ jobs:
         id: version
         shell: bash
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          if [[ -n "${{ github.event.inputs.version }}" ]]; then
+            # Manuell eingegebene Version (workflow_dispatch)
+            VER="${{ github.event.inputs.version }}"
+            # v-Prefix erzwingen, falls vergessen
+            [[ "$VER" != v* ]] && VER="v$VER"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VER="${GITHUB_REF_NAME}"
           else
             PROJ_VER="$(sed -nE 's/^project\(Modenfeld82 VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n1)"
