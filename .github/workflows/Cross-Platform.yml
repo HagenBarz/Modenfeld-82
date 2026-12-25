@@ -1,0 +1,232 @@
+name: Cross-Platform Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  JUCE_TAG: 9.0.7
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-24.04
+            platform: linux-x86_64
+          - name: Windows x86_64
+            os: windows-2022
+            platform: windows-x86_64
+          - name: macOS Universal
+            os: macos-15
+            platform: macos-universal
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release version
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF_NAME}"
+          else
+            PROJ_VER="$(sed -nE 's/^project\(Modenfeld82 VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n1)"
+            VER="v${PROJ_VER:-1.0.0}-dev-${GITHUB_SHA::7}"
+          fi
+          echo "value=${VER}" >> "${GITHUB_OUTPUT}"
+          echo "Using package version: ${VER}"
+
+      - name: Cache JUCE ${{ env.JUCE_TAG }}
+        id: cache-juce
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/JUCE
+          key: juce-${{ env.JUCE_TAG }}
+
+      - name: Fetch JUCE ${{ env.JUCE_TAG }}
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "${JUCE_TAG}" https://github.com/juce-framework/JUCE.git "${RUNNER_TEMP}/JUCE"
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build \
+            pkg-config \
+            libasound2-dev \
+            libjack-jackd2-dev \
+            libfreetype-dev \
+            libfontconfig1-dev \
+            libx11-dev \
+            libxcomposite-dev \
+            libxcursor-dev \
+            libxext-dev \
+            libxinerama-dev \
+            libxrandr-dev \
+            libxrender-dev \
+            libxi-dev \
+            libgl1-mesa-dev
+
+      - name: Configure (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DJUCE_DIR="${RUNNER_TEMP}/JUCE"
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            -DJUCE_DIR="$env:RUNNER_TEMP/JUCE"
+
+      - name: Configure (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cmake -S . -B build -G Xcode \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DJUCE_DIR="${RUNNER_TEMP}/JUCE"
+
+      - name: Build Release targets
+        shell: bash
+        run: |
+          cmake --build build --config Release --parallel
+
+      - name: Package & verify (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          VER="${{ steps.version.outputs.value }}"
+          PKG="Modenfeld-82-${VER}-linux-x86_64"
+          STAGE="dist/${PKG}"
+          ART="build/Modenfeld82_artefacts/Release"
+
+          mkdir -p "${STAGE}/VST3" "${STAGE}/LV2" "${STAGE}/Standalone"
+          cp -a "${ART}/VST3/Modenfeld 82.vst3" "${STAGE}/VST3/"
+          cp -a "${ART}/LV2/Modenfeld 82.lv2" "${STAGE}/LV2/"
+          cp -a "${ART}/Standalone/Modenfeld 82" "${STAGE}/Standalone/"
+          cp -a packaging/install-linux.sh "${STAGE}/install.sh"
+          cp -a README.md "${STAGE}/"
+          chmod +x "${STAGE}/install.sh" "${STAGE}/Standalone/Modenfeld 82"
+
+          strip --strip-unneeded "${STAGE}/VST3/Modenfeld 82.vst3/Contents/x86_64-linux/Modenfeld 82.so"
+          strip --strip-unneeded "${STAGE}/LV2/Modenfeld 82.lv2/libModenfeld 82.so"
+          strip "${STAGE}/Standalone/Modenfeld 82"
+
+          nm -D "${STAGE}/VST3/Modenfeld 82.vst3/Contents/x86_64-linux/Modenfeld 82.so" | grep -q "GetPluginFactory"
+          nm -D "${STAGE}/LV2/Modenfeld 82.lv2/libModenfeld 82.so" | grep -q "lv2_descriptor"
+
+          tar -C dist -czf "dist/${PKG}.tar.gz" "${PKG}"
+          (cd dist && sha256sum "${PKG}.tar.gz" > "${PKG}.sha256")
+          ls -lh dist/
+          cat "dist/${PKG}.sha256"
+
+      - name: Package & verify (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Ver = "${{ steps.version.outputs.value }}"
+          $Pkg = "Modenfeld-82-$Ver-windows-x86_64"
+          $Stage = "dist/$Pkg"
+          $Art = "build/Modenfeld82_artefacts/Release"
+
+          New-Item -ItemType Directory -Force -Path "$Stage/VST3", "$Stage/Standalone" | Out-Null
+          Copy-Item -Recurse -Force "$Art/VST3/Modenfeld 82.vst3" "$Stage/VST3/"
+          Copy-Item -Force "$Art/Standalone/Modenfeld 82.exe" "$Stage/Standalone/"
+          Copy-Item -Force "README.md" "$Stage/"
+
+          $Archive = "dist/$Pkg.zip"
+          Compress-Archive -Path $Stage -DestinationPath $Archive -Force
+
+          $Hash = (Get-FileHash -Algorithm SHA256 -Path $Archive).Hash.ToLower()
+          "$Hash  $Pkg.zip" | Out-File -FilePath "dist/$Pkg.sha256" -Encoding ascii -NoNewline
+          "`n" | Out-File -FilePath "dist/$Pkg.sha256" -Encoding ascii -Append -NoNewline
+          Get-ChildItem dist/
+          Get-Content "dist/$Pkg.sha256"
+
+      - name: Package & verify (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          VER="${{ steps.version.outputs.value }}"
+          PKG="Modenfeld-82-${VER}-macos-universal"
+          STAGE="dist/${PKG}"
+          ART="build/Modenfeld82_artefacts/Release"
+
+          mkdir -p "${STAGE}/VST3" "${STAGE}/AU" "${STAGE}/Standalone"
+          cp -R "${ART}/VST3/Modenfeld 82.vst3" "${STAGE}/VST3/"
+          cp -R "${ART}/AU/Modenfeld 82.component" "${STAGE}/AU/"
+          cp -R "${ART}/Standalone/Modenfeld 82.app" "${STAGE}/Standalone/"
+          cp README.md "${STAGE}/"
+
+          lipo -info "${STAGE}/VST3/Modenfeld 82.vst3/Contents/MacOS/Modenfeld 82"
+          lipo -info "${STAGE}/AU/Modenfeld 82.component/Contents/MacOS/Modenfeld 82"
+          lipo -info "${STAGE}/Standalone/Modenfeld 82.app/Contents/MacOS/Modenfeld 82"
+
+          codesign --force --deep --sign - "${STAGE}/VST3/Modenfeld 82.vst3"
+          codesign --force --deep --sign - "${STAGE}/AU/Modenfeld 82.component"
+          codesign --force --deep --sign - "${STAGE}/Standalone/Modenfeld 82.app"
+
+          ditto -c -k --sequesterRsrc --keepParent "${STAGE}" "dist/${PKG}.zip"
+          (cd dist && shasum -a 256 "${PKG}.zip" > "${PKG}.sha256")
+          ls -lh dist/
+          cat "dist/${PKG}.sha256"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Modenfeld-82-${{ matrix.platform }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh release-assets/
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build.outputs.version }}
+          name: "Modenfeld '82 ${{ needs.build.outputs.version }}"
+          generate_release_notes: true
+          files: |
+            release-assets/*.tar.gz
+            release-assets/*.zip
+            release-assets/*.sha256
