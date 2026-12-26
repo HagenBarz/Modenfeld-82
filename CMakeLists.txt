@@ -1,5 +1,45 @@
 cmake_minimum_required(VERSION 3.22)
 
+# ===========================================================================
+# Plugin-specific configuration (ONLY edit this block for a new plugin)
+# ===========================================================================
+set(PLUGIN_TARGET               "Modenfeld82")
+set(PLUGIN_PRODUCT_NAME         "Modenfeld 82")
+set(PLUGIN_PLUGIN_NAME          "Modenfeld '82")
+set(PLUGIN_DESCRIPTION          "Quantec-inspired time-invariant modal room simulator")
+set(PLUGIN_BUNDLE_ID            "com.HabatheJut.Modenfeld82")
+set(PLUGIN_MANUFACTURER_CODE    "HbTJ")
+set(PLUGIN_CODE                 "MF82")
+set(PLUGIN_VERSION              "1.0.0" CACHE STRING "Plugin version (major.minor.patch)")
+
+set(PLUGIN_IS_SYNTH             FALSE)
+set(PLUGIN_NEEDS_MIDI_INPUT     FALSE)
+set(PLUGIN_NEEDS_MIDI_OUTPUT    FALSE)
+set(PLUGIN_IS_MIDI_EFFECT       FALSE)
+set(PLUGIN_VST3_CATEGORIES      Fx Reverb)
+set(PLUGIN_AU_MAIN_TYPE         kAudioUnitType_Effect)
+set(PLUGIN_AU_EXPORT_PREFIX     "${PLUGIN_TARGET}AU")
+set(PLUGIN_LV2_URI              "https://hagenbarz.de/plugins/${PLUGIN_TARGET}")
+set(PLUGIN_LV2_CLASS            ReverbPlugin)
+set(PLUGIN_GENERATE_JUCE_HEADER TRUE)
+
+set(PLUGIN_SOURCES
+    Source/PluginProcessor.cpp
+    Source/PluginProcessor.h
+    Source/PluginEditor.cpp
+    Source/PluginEditor.h
+    Source/QrsParameters.h
+    Source/QrsDsp.h
+    Source/QrsLookAndFeel.h
+)
+
+set(PLUGIN_JUCE_LIBS
+    juce::juce_audio_utils
+)
+# ===========================================================================
+# Standard portable build setup (identical across all plugins)
+# ===========================================================================
+
 # macOS defaults (Universal Binary arm64 + x86_64, macOS 11.0+)
 if(APPLE)
     if(NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET OR CMAKE_OSX_DEPLOYMENT_TARGET STREQUAL "")
@@ -10,147 +50,163 @@ if(APPLE)
     endif()
 endif()
 
-project(Modenfeld82 VERSION 1.0.1 LANGUAGES C CXX)
+project(${PLUGIN_TARGET} VERSION ${PLUGIN_VERSION} LANGUAGES C CXX)
 
 if(UNIX AND CMAKE_BINARY_DIR MATCHES "'")
     message(FATAL_ERROR
         "CMAKE_BINARY_DIR contains a single quote ('): ${CMAKE_BINARY_DIR}\n"
         "JUCE's vst3_helper post-build command uses shell redirection that breaks on single quotes in the build path.\n"
-        "Please pass an out-of-tree build directory without quotes (e.g. -B /tmp/modenfeld82-build) "
-        "or rename the checkout directory (e.g. Modenfeld-82).")
+        "Please pass an out-of-tree build directory without quotes (e.g. -B /tmp/plugin-build).")
 endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
-# Static MSVC runtime so Windows VST3/Standalone need no external VC++ redistributable
+# ---------------------------------------------------------------------------
+# Optimisations (GCC/Clang; MSVC uses its defaults + JUCE recommended flags)
+# ---------------------------------------------------------------------------
+option(PLUGIN_AGGRESSIVE_OPT "Use -O3 + LTO + sse4.1" ON)
+
+if(PLUGIN_AGGRESSIVE_OPT AND NOT MSVC)
+    set(CMAKE_C_FLAGS_RELEASE          "-O3 -DNDEBUG" CACHE STRING "" FORCE)
+    set(CMAKE_CXX_FLAGS_RELEASE        "-O3 -DNDEBUG" CACHE STRING "" FORCE)
+    set(CMAKE_C_FLAGS_RELWITHDEBINFO   "-O3 -g -DNDEBUG" CACHE STRING "" FORCE)
+    set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -g -DNDEBUG" CACHE STRING "" FORCE)
+endif()
+
+# Static MSVC runtime so Windows binaries need no external VC++ redistributable
 if(MSVC)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-# Default to Release on single-config generators if no build type was specified
-if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the build type (Debug, Release, RelWithDebInfo, MinSizeRel)" FORCE)
-endif()
+# ---------------------------------------------------------------------------
+# JUCE (uses local JUCE_DIR / ENV{JUCE_DIR} if available, else FetchContent)
+# ---------------------------------------------------------------------------
+set(JUCE_DIR "" CACHE PATH "Path to a local JUCE checkout")
+set(JUCE_GIT_TAG "9.0.7" CACHE STRING "JUCE git tag")
+option(PLUGIN_COPY_AFTER_BUILD "Copy plugins after build" OFF)
 
-# ------------------------------------------------------------------------------
-# JUCE Discovery: local path (-DJUCE_DIR=...) or automatic FetchContent fallback
-# ------------------------------------------------------------------------------
-set(JUCE_DIR "" CACHE PATH "Path to a local JUCE checkout (optional; falls back to FetchContent)")
-set(JUCE_TAG "9.0.7" CACHE STRING "JUCE Git tag to fetch when JUCE_DIR is not provided")
-
-if(NOT JUCE_DIR)
-    get_filename_component(_default_local_juce "${CMAKE_CURRENT_SOURCE_DIR}/../../../git/JUCE" ABSOLUTE)
-    if(EXISTS "${_default_local_juce}/CMakeLists.txt")
-        set(JUCE_DIR "${_default_local_juce}" CACHE PATH "Path to a local JUCE checkout" FORCE)
-    endif()
+if(NOT JUCE_DIR AND DEFINED ENV{JUCE_DIR} AND EXISTS "$ENV{JUCE_DIR}/CMakeLists.txt")
+    set(JUCE_DIR "$ENV{JUCE_DIR}")
 endif()
 
 if(JUCE_DIR AND EXISTS "${JUCE_DIR}/CMakeLists.txt")
-    message(STATUS "Modenfeld '82: Using local JUCE at ${JUCE_DIR}")
-    add_subdirectory("${JUCE_DIR}" "${CMAKE_BINARY_DIR}/JUCE" EXCLUDE_FROM_ALL)
+    message(STATUS "Using local JUCE at ${JUCE_DIR}")
+    add_subdirectory("${JUCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/JUCE" EXCLUDE_FROM_ALL)
 else()
-    message(STATUS "Modenfeld '82: Fetching JUCE ${JUCE_TAG} via FetchContent")
     include(FetchContent)
+    message(STATUS "Fetching JUCE ${JUCE_GIT_TAG}")
     FetchContent_Declare(
         JUCE
         GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-        GIT_TAG        "${JUCE_TAG}"
+        GIT_TAG        ${JUCE_GIT_TAG}
         GIT_SHALLOW    TRUE
     )
     FetchContent_MakeAvailable(JUCE)
 endif()
 
-# ------------------------------------------------------------------------------
-# Platform-specific plugin formats
-#   Linux:   VST3, LV2, Standalone
-#   Windows: VST3, Standalone
-#   macOS:   VST3, AU, Standalone
-# ------------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Plugin formats & target
+# ---------------------------------------------------------------------------
 if(APPLE)
-    set(_default_formats AU VST3 Standalone)
-elseif(WIN32)
-    set(_default_formats VST3 Standalone)
+    set(PLUGIN_DEFAULT_FORMATS AU VST3 LV2 Standalone)
 else()
-    set(_default_formats VST3 LV2 Standalone)
+    set(PLUGIN_DEFAULT_FORMATS VST3 LV2 Standalone)
 endif()
 
-set(MODENFELD_FORMATS "${_default_formats}" CACHE STRING "Plugin formats to build")
+set(PLUGIN_FORMATS "${PLUGIN_DEFAULT_FORMATS}" CACHE STRING "Plugin formats")
 
-option(MODENFELD_COPY_PLUGIN_AFTER_BUILD "Install built plugins to user plugin folders after build" OFF)
-if(MODENFELD_COPY_PLUGIN_AFTER_BUILD)
-    set(_copy_after_build TRUE)
-else()
-    set(_copy_after_build FALSE)
+set(_extra_plugin_args "")
+if(NOT DEFINED ENV{CI})
+    if(APPLE AND DEFINED ENV{HOME})
+        list(APPEND _extra_plugin_args VST3_COPY_DIR "$ENV{HOME}/Library/Audio/Plug-Ins/VST3/Haba the Jut")
+    elseif(UNIX AND DEFINED ENV{HOME})
+        list(APPEND _extra_plugin_args VST3_COPY_DIR "$ENV{HOME}/.vst3/Haba the Jut")
+    elseif(WIN32 AND DEFINED ENV{CommonProgramFiles})
+        file(TO_CMAKE_PATH "$ENV{CommonProgramFiles}" _win_common_files)
+        list(APPEND _extra_plugin_args VST3_COPY_DIR "${_win_common_files}/VST3/Haba the Jut")
+    endif()
 endif()
 
-message(STATUS "Modenfeld '82: Building formats: ${MODENFELD_FORMATS}")
-
-# ------------------------------------------------------------------------------
-# Plugin Target
-# ------------------------------------------------------------------------------
-juce_add_plugin(Modenfeld82
+juce_add_plugin(${PLUGIN_TARGET}
     VERSION                     "${PROJECT_VERSION}"
     COMPANY_NAME                "Haba the Jut"
     COMPANY_WEBSITE             "https://hagenbarz.de"
     COMPANY_EMAIL               "mail@hagenbarz.de"
-    BUNDLE_ID                   "com.HabatheJut.Modenfeld82"
-    PLUGIN_NAME                 "Modenfeld '82"
-    PRODUCT_NAME                "Modenfeld 82"
-    DESCRIPTION                 "Quantec-inspired time-invariant modal room simulator"
-    IS_SYNTH                    FALSE
-    NEEDS_MIDI_INPUT            FALSE
-    NEEDS_MIDI_OUTPUT           FALSE
-    IS_MIDI_EFFECT              FALSE
+    COMPANY_COPYRIGHT           "Copyright (C) Haba the Jut"
+    BUNDLE_ID                   "${PLUGIN_BUNDLE_ID}"
+    PLUGIN_MANUFACTURER_CODE    ${PLUGIN_MANUFACTURER_CODE}
+    PLUGIN_CODE                 ${PLUGIN_CODE}
+    PRODUCT_NAME                "${PLUGIN_PRODUCT_NAME}"
+    PLUGIN_NAME                 "${PLUGIN_PLUGIN_NAME}"
+    DESCRIPTION                 "${PLUGIN_DESCRIPTION}"
+    IS_SYNTH                    ${PLUGIN_IS_SYNTH}
+    NEEDS_MIDI_INPUT            ${PLUGIN_NEEDS_MIDI_INPUT}
+    NEEDS_MIDI_OUTPUT           ${PLUGIN_NEEDS_MIDI_OUTPUT}
+    IS_MIDI_EFFECT              ${PLUGIN_IS_MIDI_EFFECT}
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
-    COPY_PLUGIN_AFTER_BUILD     ${_copy_after_build}
-    PLUGIN_MANUFACTURER_CODE    HbTJ
-    PLUGIN_CODE                 MF82
-    FORMATS                     ${MODENFELD_FORMATS}
-    VST3_CATEGORIES             Fx Reverb
-    LV2URI                      "https://hagenbarz.de/plugins/Modenfeld82"
-    LV2_PLUGIN_CLASS            ReverbPlugin
-    AU_MAIN_TYPE                kAudioUnitType_Effect
-    AU_EXPORT_PREFIX            Modenfeld82AU
+    COPY_PLUGIN_AFTER_BUILD     ${PLUGIN_COPY_AFTER_BUILD}
+    FORMATS                     ${PLUGIN_FORMATS}
+    VST3_CATEGORIES             ${PLUGIN_VST3_CATEGORIES}
+    AU_MAIN_TYPE                ${PLUGIN_AU_MAIN_TYPE}
+    AU_EXPORT_PREFIX            ${PLUGIN_AU_EXPORT_PREFIX}
+    LV2URI                      "${PLUGIN_LV2_URI}"
+    LV2_PLUGIN_CLASS            ${PLUGIN_LV2_CLASS}
     NEEDS_WEB_BROWSER           FALSE
     NEEDS_CURL                  FALSE
+    ${_extra_plugin_args}
 )
 
-juce_generate_juce_header(Modenfeld82)
+if(PLUGIN_GENERATE_JUCE_HEADER)
+    juce_generate_juce_header(${PLUGIN_TARGET})
+endif()
 
-target_sources(Modenfeld82
+target_sources(${PLUGIN_TARGET}
     PRIVATE
-        Source/PluginProcessor.cpp
-        Source/PluginProcessor.h
-        Source/PluginEditor.cpp
-        Source/PluginEditor.h
-        Source/QrsParameters.h
-        Source/QrsDsp.h
-        Source/QrsLookAndFeel.h
+        ${PLUGIN_SOURCES}
 )
 
-target_compile_definitions(Modenfeld82
+if(MSVC)
+    target_compile_options(${PLUGIN_TARGET} PRIVATE /utf-8)
+elseif(PLUGIN_AGGRESSIVE_OPT)
+    target_compile_options(${PLUGIN_TARGET}
+        PRIVATE
+            -fno-math-errno
+            -fno-trapping-math
+    )
+    # SSE4.1 only on x86 (not for the macOS Universal Binary)
+    if(NOT APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+        target_compile_options(${PLUGIN_TARGET} PRIVATE -msse4.1)
+    endif()
+endif()
+
+target_compile_definitions(${PLUGIN_TARGET}
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
         JUCE_STRICT_REFCOUNTEDPOINTER=1
+        $<$<BOOL:${WIN32}>:NOMINMAX>
+        $<$<BOOL:${WIN32}>:_USE_MATH_DEFINES>
 )
 
-target_compile_options(Modenfeld82
+target_link_libraries(${PLUGIN_TARGET}
     PRIVATE
-        $<$<CXX_COMPILER_ID:MSVC>:/utf-8>
-        $<$<CXX_COMPILER_ID:MSVC>:/MP>
-)
-
-target_link_libraries(Modenfeld82
-    PRIVATE
-        juce::juce_audio_utils
+        ${PLUGIN_JUCE_LIBS}
     PUBLIC
         juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
-        $<$<AND:$<CXX_COMPILER_ID:GNU>,$<CONFIG:Release>>:-flto=auto>
+        $<$<BOOL:${PLUGIN_AGGRESSIVE_OPT}>:juce::juce_recommended_lto_flags>
         juce::juce_recommended_warning_flags
 )
+
+if(PLUGIN_AGGRESSIVE_OPT)
+    target_link_options(${PLUGIN_TARGET}
+        PUBLIC
+            $<$<AND:$<CXX_COMPILER_ID:GNU>,$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>>:-flto=auto>
+    )
+endif()

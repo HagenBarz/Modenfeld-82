@@ -1,34 +1,16 @@
-# CMake & JUCE build outputs
+# JUCE Projucer generated folders (keep *.jucer tracked)
+Builds/
+JuceLibraryCode/
+
+# CMake build directories & local packaging
 build/
-cmake-build-*/
-Builds/LinuxMakefile/build/
-Builds/LinuxMakefile/pre_build/
+build-cmake/
 dist/
 
-# Other platform build artifacts
-Builds/*/build/
-Builds/*/*.xcodeproj/xcuserdata/
-Builds/*/*.xcworkspace/xcuserdata/
-Builds/*/x64/
-Builds/*/Win32/
-Builds/*/.vs/
-
-# Compiled binaries & intermediates
-*.o
-*.d
-*.a
-*.so
-*.dylib
-*.dll
-*.vst3/
-*.lv2/
-*.component/
-
-# OS & editor junk
-.DS_Store
-Thumbs.db
-*~
-*.swp
-*.swo
+# IDE & OS files
 .vscode/
 .idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db

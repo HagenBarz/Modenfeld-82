@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT id="I1e6mk" name="Modenfeld '82" projectType="audioplug" useAppConfig="0"
-              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.0.1"
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" version="1.0.0"
               companyName="Haba the Jut"
               companyWebsite="https://hagenbarz.de" companyEmail="mail@hagenbarz.de"
               pluginFormats="buildLV2,buildStandalone,buildVST3" pluginManufacturerCode="HbTJ"

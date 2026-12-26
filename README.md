@@ -1,15 +1,12 @@
 # Modenfeld '82
 
-**Quantec Room Simulator (1982) inspired audio reverb plugin**  
-Formats: **Linux** (`VST3 · LV2 · Standalone`) · **Windows** (`VST3 · Standalone`) · **macOS** (`VST3 · AU · Standalone`) — JUCE / C++17 / CMake
-
-![Modenfeld '82 UI](docs/screenshot.png)
-
-Modenfeld '82 is a pure, time-invariant (zero pitch-modulation) room simulator built around a 16-channel orthogonal modal Feedback Delay Network, independent early reflections and reverb level architecture, switchable 1982 vintage converter modeling, lossless Freeze, and **4-plane orchestral stage depth inputs** (`8 in / 2 out`) into a single shared acoustic space.
+![Modenfeld '82 User Interface](docs/screenshot.png)
 
 ---
 
-## Key Features
+**Modenfeld '82** is a pure, time-invariant (zero pitch-modulation) Quantec Room Simulator (1982) inspired audio reverb plugin built around a 16-channel orthogonal modal Feedback Delay Network, independent early reflections and reverb level architecture, switchable 1982 vintage converter modeling, lossless Freeze, and **4-plane orchestral stage depth inputs** (`8 in / 2 out`) into a single shared acoustic space.
+
+## Features
 
 ### Authentic 1982 Quantec-Inspired Modal DSP
 - **Time-Invariant 16-Channel Modal FDN (`QrsModalFdn`)**: Normalized 16×16 Walsh-Hadamard mixing with full-cycle ergodic permutation and Thue-Morse L/R symmetry — zero chorus, zero pitch wobble, and dead-center stereo balance.
@@ -57,39 +54,95 @@ Route up to four stereo depth planes into **one shared room**, controlled contin
 
 ---
 
-## Building with CMake (Linux, Windows, macOS)
+## Formats
 
-Requires **CMake ≥ 3.22** and a **C++17** compiler. JUCE `9.0.7` is fetched automatically via `FetchContent` if no local checkout is passed via `-DJUCE_DIR=/path/to/JUCE`.
+- VST3 (Linux, macOS, Windows)
+- LV2 (Linux, macOS, Windows)
+- AU (macOS)
+- Standalone (Linux, macOS, Windows)
 
-| Platform | Built Formats |
-| :--- | :--- |
-| **Linux** (`x86_64`) | `VST3`, `LV2`, `Standalone` |
-| **Windows** (`x86_64`) | `VST3`, `Standalone` |
-| **macOS** (`Universal arm64 + x86_64`) | `VST3`, `AU`, `Standalone` |
+## Downloads & Installation
 
-### Linux
-Install system headers (`pkg-config`, `libasound2-dev`, `libjack-jackd2-dev`, `libfreetype-dev`, `libfontconfig1-dev`, `libx11-dev`, `libxcomposite-dev`, `libxcursor-dev`, `libxext-dev`, `libxinerama-dev`, `libxrandr-dev`, `libxrender-dev`, `libxi-dev`, `libgl1-mesa-dev`), then:
+Prebuilt binaries for **Linux (`x86_64`)**, **macOS (Universal `arm64` + `x86_64`, macOS 11+)**, and **Windows (`x86_64`)** are available on the [Releases](https://github.com/HagenBarz/Modenfeld-82/releases) page as `.zip` archives with matching `.sha256` checksum files.
+
+### Linux (`x86_64`)
 
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
+unzip Modenfeld-82-vX.Y.Z-linux-x86_64.zip
+cd Modenfeld-82-vX.Y.Z-linux-x86_64
+./install.sh
 ```
 
-### Windows (Visual Studio 2022)
+Supports `--vst3-only`, `--lv2-only`, `--uninstall`, and `sudo ./install.sh --system`.
+
+Manual plugin folders:
+- **VST3:** `~/.vst3/Haba the Jut/`
+- **LV2:** `~/.lv2/`
+- **Standalone:** `~/.local/bin/Modenfeld 82`
+
+### macOS (Universal `arm64` + `x86_64`)
+
+```bash
+unzip Modenfeld-82-vX.Y.Z-macos-universal.zip
+cd Modenfeld-82-vX.Y.Z-macos-universal
+./install.sh
+```
+
+Release builds are ad-hoc signed (not Apple-notarized); `./install.sh` automatically clears `com.apple.quarantine`. Use `./install.sh --uninstall` to remove.
+
+Manual plugin folders:
+- **VST3:** `~/Library/Audio/Plug-Ins/VST3/Haba the Jut/`
+- **AU:** `~/Library/Audio/Plug-Ins/Components/`
+- **LV2:** `~/Library/Audio/Plug-Ins/LV2/`
+- **Standalone:** `/Applications/Modenfeld 82.app`
+
+### Windows (`x86_64`)
+
+Extract `Modenfeld-82-vX.Y.Z-windows-x86_64.zip` and right-click `install.bat` → **Run as administrator** (use `uninstall.bat` to remove).
+
+Manual plugin folders:
+- **VST3:** `C:\Program Files\Common Files\VST3\Haba the Jut\`
+- **LV2:** `C:\Program Files\Common Files\LV2\`
+- **Standalone:** `Standalone\Modenfeld 82.exe`
+
+### Verifying Checksums
+
+```bash
+# Linux
+sha256sum -c Modenfeld-82-vX.Y.Z-linux-x86_64.sha256
+
+# macOS
+shasum -a 256 -c Modenfeld-82-vX.Y.Z-macos-universal.sha256
+```
+
 ```powershell
-cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --parallel
+# Windows (PowerShell)
+Get-FileHash .\Modenfeld-82-vX.Y.Z-windows-x86_64.zip -Algorithm SHA256
+Get-Content .\Modenfeld-82-vX.Y.Z-windows-x86_64.sha256
 ```
 
-### macOS (Universal Binary, Xcode)
+---
+
+## Building from Source
+
+### CMake (Recommended, Cross-Platform)
+
+Requirements:
+
+- CMake 3.22+
+- A C++17 compiler (GCC/Clang on Linux, Xcode/Clang on macOS, MSVC on Windows)
+- JUCE 9 (fetched automatically via CMake `FetchContent`, or pass a local checkout via `-DJUCE_DIR=/path/to/JUCE`)
+
+Configure and build (Release):
+
 ```bash
-cmake -S . -B build -G Xcode
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release --parallel
 ```
 
-Built plugins are placed in `build/Modenfeld82_artefacts/Release/`. Pass `-DMODENFELD_COPY_PLUGIN_AFTER_BUILD=ON` to install them directly to your user plugin directories after building.
+The built plugins are written to `build/Modenfeld82_artefacts/Release/`. To automatically copy plugins to your plugin directories after building (including VST3 into `.../VST3/Haba the Jut/`), add `-DPLUGIN_COPY_AFTER_BUILD=ON`.
 
-*(Note for Unix shells: avoid single quotes `'` in the build directory path, as JUCE's `vst3_helper` post-build shell redirection does not escape them.)*
+*(Note for Unix shells: avoid single quotes `'` in the build directory path, as JUCE's `vst3_helper` post-build shell redirection does not escape them — pass an out-of-tree build path such as `-B /tmp/modenfeld82-build` if your checkout directory contains an apostrophe.)*
 
 ---
 
@@ -100,3 +153,26 @@ Built plugins are placed in `build/Modenfeld82_artefacts/Release/`. Pass `-DMODE
 - [`Source/QrsLookAndFeel.h`](Source/QrsLookAndFeel.h) — Custom 1982 studio rack LookAndFeel, 7-segment LEDs, peak meters, RT60 display, and bus LEDs
 - [`Source/PluginProcessor.h`](Source/PluginProcessor.h) / [`Source/PluginProcessor.cpp`](Source/PluginProcessor.cpp) — JUCE AudioProcessor (`8 in / 2 out` bus layout, state persistence)
 - [`Source/PluginEditor.h`](Source/PluginEditor.h) / [`Source/PluginEditor.cpp`](Source/PluginEditor.cpp) — Proportionally scalable 2U rack editor
+
+---
+
+## Credits & Third-Party Libraries
+
+- **[JUCE Framework](https://juce.com/) ([GitHub](https://github.com/juce-framework/JUCE))**  
+  Cross-platform C++ audio plugin and GUI framework by Raw Material Software Limited.  
+  *License: GNU General Public License v3.0 (GPL-3.0) / JUCE Commercial License.*
+
+- **[Steinberg VST3 Interface](https://www.steinberg.net/)**  
+  VST is a registered trademark of Steinberg Media Technologies GmbH.
+
+---
+
+## License
+
+Because this project uses the open-source edition of the **JUCE** framework, it is distributed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**.
+
+---
+
+## Author
+
+**Hagen Barz** – [hagenbarz.de](https://hagenbarz.de)
