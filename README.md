@@ -39,7 +39,7 @@ Route up to four stereo depth planes into **one shared room**, controlled contin
 
 ---
 
-## Using 4-Plane Stage Depth in REAPER
+## Using 4-Plane Stage Depth
 
 1. Create a reverb bus track, insert **Modenfeld '82**, set `DRY / WET = 100%`, and engage **`LOCK`**.
 2. Open the track's **Route** dialog and set **Track Channels: `8`** (keep normal stereo Master Send `1/2`).
